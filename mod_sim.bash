@@ -88,8 +88,11 @@ set +e
 
 printf ".INCLUDE ${filename1}_mod.sp\n.INCLUDE ${filename2}_mod.sp\n" > spice_models.sp
 
+# set -e
+# ../../../script/hspice.csh ${spice_folder} ../../../script/${spice_prefix}.sp
+# set +e
 set -e
-../../../script/hspice.csh ${spice_folder} ../../../script/${spice_prefix}.sp
+../../../script/xyce.sh ${spice_folder} ../../../script/${spice_prefix}.sp
 set +e
 
 cd ${OLDPWD}

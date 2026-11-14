@@ -13,8 +13,8 @@ script_dir=./script
 ir_plot_dir=./ir_map_plot
 spice_prefix="PDN"
 spice_folder=${spice_prefix}_mod
-#extract_nv="Nv1 Nv7"
-extract_nv="Nv1"
+extract_nv="Nv1 Nv7"
+# extract_nv="Nv1"
 join_csv='join -t ,'
 
 filename1=$(basename "$1")

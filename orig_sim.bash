@@ -75,8 +75,11 @@ set +e
 
 printf ".INCLUDE ${filename1}_pdnrw.sp\n.INCLUDE ${filename2}_pdnrw.sp\n" > spice_models.sp
 
+# set -e
+# ../../../script/hspice.csh ${spice_folder} ../../../script/${spice_folder}.sp
+# set +e
 set -e
-../../../script/hspice.csh ${spice_folder} ../../../script/${spice_folder}.sp
+../../../script/xyce.sh ${spice_folder} ../../../script/${spice_folder}.sp
 set +e
 
 cd ${OLDPWD}

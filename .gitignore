@@ -38,6 +38,9 @@ build
 *.log
 *.xml
 
+# vscode configs
+.vscode/
+
 # row_block & pdn_block folders
 row_block/*
 pdn_block/*
