@@ -1,0 +1,50 @@
+# Compiled Object files
+*.slo
+*.lo
+*.o
+*.obj
+
+# Precompiled Headers
+*.gch
+*.pch
+
+# Compiled Dynamic libraries
+*.so
+*.dylib
+*.dll
+
+# Fortran module files
+*.mod
+*.smod
+
+# Compiled Static libraries
+*.lai
+*.la
+*.a
+*.lib
+
+# Executables
+*.exe
+*.out
+*.app
+
+# google test folder
+googletest
+
+# build folder
+build
+
+# log & test result
+*.log
+*.xml
+
+# row_block & pdn_block folders
+row_block/*
+pdn_block/*
+# add placeholder for pdn_block and row_block folders
+!pdn_block/put_your_pdn_block_file_here.txt
+!row_block/put_your_row_block_file_here.txt
+
+# sim folder
+sim/*
+!sim/.placeholder
