@@ -1,5 +1,18 @@
 # pdn block & row block spice simulate environment
 
+The `pdn_tree_model` repository is included as a Git submodule at
+`pdn_tree_model/`. Clone this repository with its submodule:
+
+```bash
+git clone --recurse-submodules https://github.com/stevenokm/spice_pdn_sim.git
+```
+
+For an existing clone, initialize it before building:
+
+```bash
+git submodule update --init --recursive
+```
+
 1. build executable files with running `build.bash` script
 
 2. configure `run_all.bash` script to specify target pdn block file & row block file pairs with following syntax:
