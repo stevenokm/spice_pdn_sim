@@ -6,13 +6,14 @@ This repository is a legacy research prototype for static power-delivery-network
 
 The end-to-end workflow is **not yet validated**. Geometry and electrical correctness, reproducible inputs and builds, simulator compatibility, and the complete baseline-to-modified flow all need work. Do not present thesis-reported results as newly reproduced measurements or describe dynamic/transient IR drop as validated.
 
-The project direction is to replace Synopsys HSPICE with Xyce. Commit `31261e8c44fdb86df35b225f3ebc1c4f342c6866` changed the run scripts to invoke the Xyce runner and enabled both `Nv1` and `Nv7` plotting. The integration still has the blockers below; no real Xyce run was verified in the 2026-11-14 review.
+The project direction is to replace Synopsys HSPICE with Xyce. Commit `31261e8c44fdb86df35b225f3ebc1c4f342c6866` changed the run scripts to invoke the Xyce runner and enabled both `Nv1` and `Nv7` plotting. Commit `462734b8e37a1281dd651251ef622d735b40df62` added a Docker image and changed the runner toward Docker. The user reports successfully building and running the Xyce image; the wrapper and end-to-end PDN integration still have the blockers below.
 
 ### Evidence and scope
 
 - Use the checked-out implementation and its callers as the source of truth for current behavior. Recheck dated status notes when working on the affected code.
 - The 2026-11-14 review inspected `spice_pdn_sim` at `4dd54cbd395a713e6646efd4479033f316d97ca6` and the `pdn_tree_model` submodule at `56218c8c5e3d062b3f5d00ae75ded371eaa9da8e`. The full referenced conversations, thesis, and original source archive were not available to that review; historical statements below are inherited from earlier project notes and should be checked against primary sources when used in research.
 - Workflow updates in commit `31261e8c44fdb86df35b225f3ebc1c4f342c6866` were subsequently inspected against the scripts; this was a source review, not a simulator run.
+- The Docker image was previously smoke-tested with XyceNF 7.10.0 and a small DC circuit using a temporary certificate for the testing environment's network proxy. The user subsequently reported a successful image build and run. Neither establishes that the PDN wrapper or optimization workflow works end to end.
 - The historical thesis, when available, is Yi-Wen Hung, *Strategies for Power Delivery Network Optimization*, Yuan Ze University, July 2017. The thesis describes research intent; it is not proof that this checkout reproduces its results.
 - The previous notes refer to `spice_pdn_sim.md`, `MS_thesis.md.pdf`, and `pdn_project_analysis_report.md`. They are not part of the current checkout. Do not assume historical archive examples are tracked here.
 
@@ -36,6 +37,7 @@ The project direction is to replace Synopsys HSPICE with Xyce. Commit `31261e8c4
 | `orig_sim.bash`, `orig_draw.bash` | Baseline model generation, simulation, and postprocessing. |
 | `mod_sim.bash`, `mod_draw.bash` | Intended modified-geometry simulation and comparison. |
 | `run_all.bash`, `build.bash` | Experiment orchestration and build entry points. |
+| `Dockerfile` | Rocky Linux 8.9 minimal Xyce 7.10.0 image built from a user-provided RPM; see the README for build and run instructions. |
 | `row_block/`, `pdn_block/` | Input locations; the current checkout tracks placeholders, not the configured testcase files. |
 | `bin/`, `sim/` | Tracked relative executable symlinks and generated per-run workspaces, respectively. |
 
@@ -56,9 +58,11 @@ IC layout + cell-current data
 
 This is the intended flow, not a claim that the current scripts complete it. Keep the same input pair and `DATE` across stages; the scripts use `sim/tmp-${DATE}/` as a per-run workspace. Generated files such as `Bump_input.sp`, `VIA_connection.sp`, `VIA_connection_high.sp`, `spice_models.sp`, and `Cell_current.sp` are run artifacts, not missing source files.
 
-### Known workflow blockers (reviewed 2026-11-14)
+### Known workflow blockers (reviewed 2026-11-15)
 
 - `run_all.bash` calls all four baseline/modified stages, but pipes them through `tee` without `pipefail`; a failed upstream command can be masked.
+- `script/xyce.sh` stores the entire `docker run ...` invocation as one string, then passes it as a single command name to `command -v` and to execution. A check against commit `462734b` failed with exit 127 before simulation. The error's `XYCE_BIN` suggestion is stale: the script no longer reads that variable.
+- The Docker command mounts only the current simulation directory at `/work`. The existing `../../../script/PDN.sp` deck path refers outside that mount and is not available inside the container. Plan container-visible deck and include paths when repairing the runner.
 - `orig_sim.bash` calls `script/xyce.sh` directly, and the later simulation section of `mod_sim.bash` does likewise; the old HSPICE calls are commented out. Both pass `script/PDN.sp`, the HSPICE deck, rather than `script/PDN_xyce.sp`. The runner is tracked without execute permission, so direct invocation also fails in a normal checkout until the mode or invocation is corrected.
 - `mod_sim.bash` still exits unconditionally after `ir_pdn_mod`, before its modified-netlist generation and Xyce invocation. Its later Xyce call is therefore currently unreachable.
 - Both `orig_draw.bash` and `mod_draw.bash` now request `Nv1` and `Nv7`, matching the two gradient names consumed by `mod_sim.bash`; verify actual generation and compatibility of both maps. In `ir_pdn_mod/main.cpp`, a successful M7 map open can reset the gradient-availability flag after an M1 open failure; validate both inputs together.
@@ -70,8 +74,9 @@ This is the intended flow, not a claim that the current scripts complete it. Kee
 
 - `script/PDN_xyce.sp` is a **separate top-level deck** derived from `PDN.sp`; do not generate a wrapper or rewritten temporary deck for Xyce. Its includes resolve from the generated simulation working directory.
 - The Xyce deck retains the 1.05 V supply and DC `.OP` intent, and explicitly references `GND` to node `0`. Validate this reference, generated HSPICE-style expressions, and electrical equivalence with a real simulator and hand-checkable circuits.
-- `script/xyce.sh OUTPUT_PREFIX DECK_PATH` calls Xyce with HSPICE compatibility options and requests ASCII RAW output. `script/xyce_raw_to_ic0.py` is a separate program; the runner invokes it after Xyce. The converter handles a restricted real, single-point operating-point result and selected `NvX_<x>_<y>` voltages, not general RAW or HSPICE `.ic0` files.
-- The runner is currently tracked without its executable bit, while both simulation scripts invoke it directly and pass `PDN.sp`. From a populated `sim/tmp-<DATE>/PDN` directory, a manual invocation of the separate Xyce deck is `bash ../../../script/xyce.sh PDN ../../../script/PDN_xyce.sp`. Required generated includes must already exist in that directory. Align the scripts' invocation, permissions, and deck path as part of completing integration; the modified-design call is additionally blocked by the early exit.
+- `Dockerfile` uses `rockylinux:8.9-minimal` and installs an x86-64 Xyce 7.10.0 RPM supplied through the `XYCE_RPM` build argument. The RPM path is relative to the build context; `*.rpm` files are ignored by Git. The image's entry point is Xyce and its working directory is `/work`.
+- `script/xyce.sh OUTPUT_PREFIX DECK_PATH` is intended to run the `xyce:7.10` Docker image with HSPICE compatibility options and request ASCII RAW output, but the command-string bug prevents execution. It also requires host Python 3 to call the separate `script/xyce_raw_to_ic0.py` converter. That converter handles a restricted real, single-point operating-point result and selected `NvX_<x>_<y>` voltages, not general RAW or HSPICE `.ic0` files.
+- The runner is tracked without its executable bit, while both simulation scripts invoke it directly and pass `PDN.sp`. Align the command representation, container mounts, permissions and deck path as part of completing integration; the modified-design call is additionally blocked by the early exit. Required generated includes must be accessible from the container's simulation working directory.
 - Verify real Xyce command-line behavior and output format, node coverage, `.ic0` extraction, and downstream maps. A synthetic RAW fixture alone is not a successful Xyce simulation. Compare with analytical results and, when available, an HSPICE reference.
 
 ## Geometry, electrical, and scientific invariants
