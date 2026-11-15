@@ -51,3 +51,9 @@ pdn_block/*
 # sim folder
 sim/*
 !sim/.placeholder
+
+# exclude .venv
+.venv
+
+# exclude *.rpm
+*.rpm

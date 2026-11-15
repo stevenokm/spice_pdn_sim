@@ -14,7 +14,7 @@ if [[ $# -ne 2 ]]; then
 fi
 prefix=$1
 deck=$2
-xyce=${XYCE_BIN:-Xyce}
+xyce="docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" xyce:7.10"
 
 [[ -f "$deck" ]] || { echo "ERROR: missing Xyce deck: $deck" >&2; exit 2; }
 [[ -n "$prefix" && "$prefix" != -* ]] || { echo "ERROR: invalid output prefix" >&2; exit 2; }
