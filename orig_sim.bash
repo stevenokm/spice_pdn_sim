@@ -35,8 +35,8 @@ cd ${work_dir}
 
 printf "%s\n%s" ${filename1}.${extension1} ${filename2}.${extension2} > file_list.txt
 
-bash ../../${script_dir}/row_block_split.bash ${filename1}.${extension1}
-bash ../../${script_dir}/pdn_block_split.bash ${filename2}.${extension2}
+bash -x ../../${script_dir}/row_block_split.bash ${filename1}.${extension1}
+bash -x ../../${script_dir}/pdn_block_split.bash ${filename2}.${extension2}
 
 set -e
 ../../${bin_dir}/pdnrw \
@@ -49,7 +49,7 @@ set +e
 
 #exit 0
 
-bash ../../${script_dir}/row_block_merge.bash \
+bash -x ../../${script_dir}/row_block_merge.bash \
     ${filename1}_header.${extension1} \
     ${filename1}_cell.${extension1} \
     ${filename1}_via_pdnrw.${extension1} \
@@ -79,7 +79,7 @@ printf ".INCLUDE ${filename1}_pdnrw.sp\n.INCLUDE ${filename2}_pdnrw.sp\n" > spic
 # ../../../script/hspice.csh ${spice_folder} ../../../script/${spice_folder}.sp
 # set +e
 set -e
-../../../script/xyce.sh ${spice_folder} ../../../script/${spice_folder}.sp
+bash -x ../../../script/xyce.sh ${spice_folder} ../../../script/${spice_folder}_xyce.sp
 set +e
 
 cd ${OLDPWD}

@@ -1,6 +1,9 @@
 #!/bin/bash
 set -e
 
+# install build deps
+source install_deps.sh
+
 cd ./PDN_metal_1
 make
 cd ${OLDPWD}

@@ -1,36 +1,106 @@
-# pdn block & row block spice simulate environment
+# SPICE PDN simulation prototype
 
-The `pdn_tree_model` repository is included as a Git submodule at
-`pdn_tree_model/`. Clone this repository with its submodule:
+This repository is a legacy research prototype for **static** power-delivery
+network (PDN) analysis and local IR-drop reduction. It converts extracted
+row, cell-current, and PDN data into a resistive SPICE model, simulates a DC
+operating point, generates voltage and gradient maps, and proposes M6/M7
+geometry changes for a second simulation.
+
+## Status
+
+**The end-to-end flow and its physical results are not validated.** In a
+local testcase-13 run on 2026-11-18 (`1794996066`), both baseline and modified
+Xyce 7.10 DC solves completed, but modified Nv7 plotting failed. The script
+then copied stale Nv1 output under Nv7 filenames and returned success despite
+the failure. Do not use that run's modified Nv7 plots or maps.
+
+Other findings from that run include opposite-net M7 rectangle overlaps in
+the modified geometry, baseline VIA6 candidates without compatible
+center-point crossings, and comparison joins that reported unsorted input.
+The simulator also reported many single-terminal nodes. A successful solve
+does not establish correct connectivity, VIA enclosure, physical-design-rule
+compliance, or IR-drop improvement. Dynamic/transient IR drop is not
+validated.
+
+Experimental testcase-13 fixes for optimizer VIAs, duplicate M1 VIA
+positions, and repeated upper-metal zero ties are provided in
+`patches/testcase13/`. They are not a complete physical fix; in the working
+tree used for the run the optimizer fix was an uncommitted change inside the
+`pdn_tree_model` submodule. In the checkout reviewed on 2026-11-26, the patch
+files and parent-generator changes were staged but not committed. A clean
+clone at the pinned submodule revision does not automatically include the
+submodule change. Check the actual source and submodule status before
+interpreting or reproducing results.
+
+## Setup and dependencies
+
+Clone with the submodule, or initialize it in an existing checkout:
 
 ```bash
 git clone --recurse-submodules https://github.com/stevenokm/spice_pdn_sim.git
-```
-
-For an existing clone, initialize it before building:
-
-```bash
+# Existing checkout:
 git submodule update --init --recursive
 ```
 
-1. build executable files with running `build.bash` script
+The legacy build requires a GNU-compatible C++11 compiler, `make`, CMake and
+Boost `program_options`. `bash build.bash` sources `install_deps.sh`, which
+runs `sudo apt install cmake libboost-all-dev`; review it before running.
+The submodule's CMake test setup downloads GoogleTest from a moving branch
+and requires network access, so the build is not fully reproducible.
 
-2. configure `run_all.bash` script to specify target pdn block file & row block file pairs with following syntax:
+The current plotting and conversion scripts use Python 3 with NumPy and
+Matplotlib. A local environment can be prepared with:
 
-``` bash
-# config: target row block file & pdn block file pairs
-# syntax "<row_block_file_path> <pdn_block_file_path>"
-file_list=( \
-  "row_block/row_block_a.txt pdn_block/pdn_block_a.txt" \
-  "row_block/row_block_b.txt pdn_block/pdn_block_b.txt" \
-# .............. 
-  )
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
 ```
 
-the sequence of target pdn block file & row block file pairs is VERRRRRY IMPROTENT.
+`script/xyce.sh` currently invokes `sudo docker run` with a locally available
+`xyce:7.10` image. The included `Dockerfile` expects a separately obtained
+Xyce 7.10 RPM in the build context; the RPM and simulator are not bundled as
+tracked source. The runner uses the separate `script/PDN_xyce.sp` DC deck and
+converts its ASCII RAW result to a restricted `.ic0`-like voltage format.
+HSPICE and IC Compiler, used by legacy paths, require separate installations
+and, where applicable, licenses.
 
-3. run the `run_all.bash` script, the modifed results will located in `sim` folder and simulation results will in `sim/tmp-<time in unix second>` folder.
+## Experimental workflow
 
-# pdn block & row block files location
+1. Place suitable input files under `row_block/` and `pdn_block/`. These
+   directories ignore local design data; only placeholders are tracked.
+   The testcase-13 paths currently configured in `run_all.bash` are **not
+   bundled in a clean clone**.
+2. Build with `bash build.bash`, after reviewing its dependency installation
+   and ensuring the submodule is initialized.
+3. Configure `file_list` in `run_all.bash`, with the **row-block path first**
+   and PDN-block path second:
 
-please put your row block files & pdn block files in $spice_pdn_sim_root/row_block & $spice_pdn_sim_root/pdn_block respectively.
+   ```bash
+   file_list=( \
+     "row_block/row_block_a.txt pdn_block/pdn_block_a.txt" \
+   )
+   ```
+
+4. Activate the Python environment or put its `bin/` on `PATH`, then run
+   `bash run_all.bash`. The scripts use `sim/tmp-<timestamp>/` for a run
+   workspace and place timestamped copies and plots under `sim/`.
+
+The scripts currently do not reliably propagate failures or prevent stale
+plot outputs from being copied. Inspect `run_<timestamp>.log`, both Xyce logs,
+and the generated files; a zero shell exit status is **not** proof of success.
+Do not overwrite existing run or reference artifacts.
+
+## Validation and local notes
+
+Run focused checks appropriate to a change, for example:
+
+```bash
+bash -n build.bash run_all.bash orig_sim.bash orig_draw.bash mod_sim.bash mod_draw.bash script/xyce.sh
+.venv/bin/python -m unittest discover -s tests -p 'test_xyce_raw_to_ic0.py'
+.venv/bin/python -m unittest discover -s tests -p 'test_ir_map_plot.py'
+```
+
+These checks are not a substitute for simulator, geometry, and electrical
+validation. See `AGENTS.md` for the known issue baseline and working
+practices. Intermediate agent-generated reports are local-only under the
+ignored `AGENTS.d/` directory and may not be present in another checkout.

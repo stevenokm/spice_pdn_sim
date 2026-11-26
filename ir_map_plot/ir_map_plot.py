@@ -1,4 +1,4 @@
-#!/usr/bin/python
+#!/usr/bin/env python3
 
 import sys
 import matplotlib as mpl
@@ -123,30 +123,30 @@ f.close()
 #            vals_array[i, j] = 0
 
 upper_bound=0.015
-print "Voltage Drop (Normalized):"
+print("Voltage Drop (Normalized):")
 #voltage_nom = 1 - (np.absolute(vals_array - nominal_voltage/2) / nominal_voltage)
 #voltage_nom = vals_array / nominal_voltage
 #voltage_nom = np.absolute((vals_array / nominal_voltage) - 0.5)
 voltage_nom = 0.5 - np.absolute((vals_array / nominal_voltage) - 0.5)
 #voltage_nom = voltage_nom * 100
 #voltage_nom = nominal_voltage/2 - np.absolute(vals_array - nominal_voltage/2)
-print "MIN:\t%.8f"  % np.amin(voltage_nom)
-print "MAX:\t%.8f"  % np.amax(voltage_nom)
-print "MEAN:\t%.8f" % np.mean(voltage_nom)
+print("MIN:\t%.8f"  % np.amin(voltage_nom))
+print("MAX:\t%.8f"  % np.amax(voltage_nom))
+print("MEAN:\t%.8f" % np.mean(voltage_nom))
 
 hotspot_max=0
-hotspot_min=sys.maxint
+hotspot_min=sys.maxsize
 hotspot_sum=0
 hotspot_count=0
 
 if len(sys.argv) >= 3:
-  print "Hotspot file: %s" % sys.argv[2]
+  print("Hotspot file: %s" % sys.argv[2])
   filter_list = np.genfromtxt(sys.argv[2],
                       dtype=[('x', np.int64), ('y', np.int64), ('value', np.int64)])
   filter_X, filter_X_idx = np.unique(filter_list['x'], return_inverse=True)
   filter_Y, filter_Y_idx = np.unique(filter_list['y'], return_inverse=True)
-  print filter_Y.shape + filter_X.shape
-  print Y.shape + X.shape
+  print(filter_Y.shape + filter_X.shape)
+  print(Y.shape + X.shape)
   filter_map = np.empty(filter_Y.shape + filter_X.shape)
   filter_map.fill(np.nan)
   filter_map[filter_Y_idx, filter_X_idx] = filter_list['value']
@@ -193,9 +193,9 @@ else:
         f.write('%8u %8u %u\n' % (X[j], Y[i], is_hotspot))
   f.close()
 
-print "Hotspot MAX:\t%.8f" % hotspot_max
-print "Hotspot MIN:\t%.8f" % hotspot_min
-print "Hotspot MEAN:\t%.8f" % (hotspot_sum / hotspot_count)
+print("Hotspot MAX:\t%.8f" % hotspot_max)
+print("Hotspot MIN:\t%.8f" % hotspot_min)
+print("Hotspot MEAN:\t%.8f" % (hotspot_sum / hotspot_count))
 
 fig = plt.figure(figsize=(16,10))
 cmap=plt.get_cmap('hot')
@@ -282,11 +282,11 @@ for i in range(0, len(Y)):
 f.close()
 #print vals_array
 
-print "Effective Voltage Drop (Normalized):"
+print("Effective Voltage Drop (Normalized):")
 eff_voltage_nom = 1 - (eff_voltage / nominal_voltage)
-print "MIN:\t%.8f"  % np.amin(eff_voltage_nom)
-print "MAX:\t%.8f"  % np.amax(eff_voltage_nom)
-print "MEAN:\t%.8f" % np.mean(eff_voltage_nom)
+print("MIN:\t%.8f"  % np.amin(eff_voltage_nom))
+print("MAX:\t%.8f"  % np.amax(eff_voltage_nom))
+print("MEAN:\t%.8f" % np.mean(eff_voltage_nom))
 
 fig = plt.figure(figsize=(16,10))
 cmap=plt.get_cmap('hot')
@@ -407,4 +407,3 @@ plt.tight_layout()
 fig.savefig('voltage_nom_gradient_even.png')
 
 #plt.show()
-

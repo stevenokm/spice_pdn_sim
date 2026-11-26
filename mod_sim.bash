@@ -60,7 +60,7 @@ set -e
     --spice spice_meas.sp
 set +e
 
-exit 0
+#exit 0
 
 bash ../../${script_dir}/row_block_merge.bash \
     ${filename1}_header.${extension1} \
@@ -92,7 +92,7 @@ printf ".INCLUDE ${filename1}_mod.sp\n.INCLUDE ${filename2}_mod.sp\n" > spice_mo
 # ../../../script/hspice.csh ${spice_folder} ../../../script/${spice_prefix}.sp
 # set +e
 set -e
-../../../script/xyce.sh ${spice_folder} ../../../script/${spice_prefix}.sp
+bash -x ../../../script/xyce.sh ${spice_folder} ../../../script/${spice_prefix}_xyce.sp
 set +e
 
 cd ${OLDPWD}

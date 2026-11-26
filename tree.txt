@@ -1,29 +1,34 @@
 .
+├── AGENTS.md
+├── Dockerfile
+├── Install_Xyce_Release7.10.0_Intel64_RHEL8_Serial-gcc_norad.rpm
+├── PDN_metal_1
+│   ├── Makefile
+│   └── PDN_metal_1.cpp
+├── README.md
 ├── bin
+│   ├── PDN_metal_1 -> ../PDN_metal_1/PDN_metal_1
 │   ├── high_level_PDN -> ../high_level_PDN/high_level_PDN
 │   ├── ir_pdn_mod -> ../pdn_tree_model/build/ir_pdn_mod/ir_pdn_mod
-│   ├── PDN_metal_1 -> ../PDN_metal_1/PDN_metal_1
 │   └── pdnrw -> ../pdn_tree_model/build/pdnrw/pdnrw
 ├── build.bash
 ├── clean.bash
 ├── compress_all.bash
 ├── high_level_PDN
-│   ├── high_level_PDN.cpp
-│   └── Makefile
+│   ├── Makefile
+│   └── high_level_PDN.cpp
+├── install_deps.sh
 ├── ir_map_plot
 │   ├── csv_delta_historgram.py
 │   ├── extract_nvX.bash
-│   └── ir_map_plot.py
+│   ├── ir_map_plot.py
+│   └── ir_map_plot.py2.py
 ├── mod_draw.bash
 ├── mod_sim.bash
 ├── orig_draw.bash
 ├── orig_sim.bash
 ├── pdn_block
-│   ├── pdn_block_v8_testcase_11.txt
 │   └── put_your_pdn_block_file_here.txt
-├── PDN_metal_1
-│   ├── Makefile
-│   └── PDN_metal_1.cpp
 ├── pdn_tree_model
 │   ├── CMakeLists.txt
 │   ├── gen_via
@@ -38,10 +43,10 @@
 │   │   └── util.hpp
 │   ├── pdn_tree
 │   │   ├── CMakeLists.txt
-│   │   ├── metal_impl.hpp
 │   │   ├── metal.hpp
-│   │   ├── pdn_tree_impl.hpp
-│   │   └── pdn_tree.hpp
+│   │   ├── metal_impl.hpp
+│   │   ├── pdn_tree.hpp
+│   │   └── pdn_tree_impl.hpp
 │   ├── pdnrw
 │   │   ├── CMakeLists.txt
 │   │   ├── main.cpp
@@ -52,24 +57,29 @@
 │       ├── CMakeLists.txt.in
 │       ├── unit_test.cpp
 │       └── unit_test.hpp
-├── README.md
+├── requirements.txt
 ├── row_block
-│   ├── put_your_row_block_file_here.txt
-│   └── row_block_v3_testcase_11.txt
+│   └── put_your_row_block_file_here.txt
 ├── run_all.bash
 ├── script
+│   ├── PDN.sp
+│   ├── PDN_xyce.sp
 │   ├── hspice.csh
 │   ├── pdn_block_extract_v4.icc.tcl
 │   ├── pdn_block_extract_v8.icc.tcl
 │   ├── pdn_block_merge.bash
 │   ├── pdn_block_split.bash
-│   ├── PDN.sp
 │   ├── pr_annotation.icc.tcl
 │   ├── row_block_extract_v3.icc.tcl
 │   ├── row_block_merge.bash
 │   ├── row_block_split.bash
-│   └── spice_meas2csv.bash
+│   ├── spice_meas2csv.bash
+│   ├── xyce.sh
+│   └── xyce_raw_to_ic0.py
 ├── sim
+├── tests
+│   ├── test_ir_map_plot.py
+│   └── test_xyce_raw_to_ic0.py
 └── tree.txt
 
-15 directories, 58 files
+16 directories, 67 files

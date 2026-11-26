@@ -1,4 +1,4 @@
-#!/usr/bin/python
+#!/usr/bin/env python3
 
 import sys
 import matplotlib as mpl
@@ -31,9 +31,9 @@ val2_array.fill(np.nan)
 val2_array[Y_idx, X_idx] = output['value2']
 
 data = val2_array - val1_array
-print "Data Difference: "
-print np.amin(data)
-print np.amax(data)
+print("Data Difference: ")
+print(np.amin(data))
+print(np.amax(data))
 # interpolate the 'nan' values
 #for i in range(0, len(Y)):
 #    for j in range(1, len(X) - 1):
@@ -47,9 +47,9 @@ for i in range(0, len(Y)):
 f.close()
 
 diff_ratio = data / val1_array * 100
-print "Data Difference (Relative): "
-print "Min: %.8f%%" % np.amin(diff_ratio)
-print "Max: %.8f%%" % np.amax(diff_ratio)
+print("Data Difference (Relative): ")
+print("Min: %.8f%%" % np.amin(diff_ratio))
+print("Max: %.8f%%" % np.amax(diff_ratio))
 f = open('data_diff_ratio.txt', 'w')
 for i in range(0, len(Y)):
     for j in range(0, len(X)):
@@ -200,16 +200,16 @@ fig.savefig('data_diff_ratio.png')
 
 if len(sys.argv) >= 3:
   hotspot_max=0
-  hotspot_min=sys.maxint
+  hotspot_min=sys.maxsize
   hotspot_sum=0
   hotspot_count=0
-  print "Hotspot file: %s" % sys.argv[2]
+  print("Hotspot file: %s" % sys.argv[2])
   filter_list = np.genfromtxt(sys.argv[2],
                       dtype=[('x', np.int64), ('y', np.int64), ('value', np.int64)])
   filter_X, filter_X_idx = np.unique(filter_list['x'], return_inverse=True)
   filter_Y, filter_Y_idx = np.unique(filter_list['y'], return_inverse=True)
-  print filter_Y.shape + filter_X.shape
-  print Y.shape + X.shape
+  print(filter_Y.shape + filter_X.shape)
+  print(Y.shape + X.shape)
   filter_map = np.empty(filter_Y.shape + filter_X.shape)
   filter_map.fill(np.nan)
   filter_map[filter_Y_idx, filter_X_idx] = filter_list['value']
@@ -241,8 +241,8 @@ if len(sys.argv) >= 3:
           hotspot_min = diff_ratio[i, j] if diff_ratio[i, j] < hotspot_min else hotspot_min
           hotspot_sum += float(diff_ratio[i, j])
           hotspot_count += 1
-  print "Hotspot MAX:\t%.8f" % hotspot_max
-  print "Hotspot MIN:\t%.8f" % hotspot_min
-  print "Hotspot MEAN:\t%.8f" % (hotspot_sum / hotspot_count)
+  print("Hotspot MAX:\t%.8f" % hotspot_max)
+  print("Hotspot MIN:\t%.8f" % hotspot_min)
+  print("Hotspot MEAN:\t%.8f" % (hotspot_sum / hotspot_count))
 #plt.show()
 

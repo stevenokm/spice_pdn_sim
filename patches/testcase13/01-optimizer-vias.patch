@@ -1,0 +1,183 @@
+--- a/pdn_tree_model/ir_pdn_mod/util.cpp
++++ b/pdn_tree_model/ir_pdn_mod/util.cpp
+@@ -6,6 +6,8 @@
+ #include <vector>
+ #include <climits>
+ #include <algorithm>
++#include <map>
++#include <stdexcept>
+ 
+ #include "pdn_tree.hpp"
+ #include "util.hpp"
+@@ -179,111 +181,45 @@
+       // TODO: the upper row's sample points are not output
+       int row_block_mid_y = (row_block_lly + row_block_ury) / 2;
+       int x_stepping = sample_x_stepping;
+-      int current_x = row_block_llx + x_stepping;
+       list<string> sample_via(1, via_list.front());
+       stringstream temp_ss;
+ 
+       row_block_output_file.precision(3);
+       row_block_output_file << std::fixed;
++      // A full contact supersedes the VIA1-only sample at the same location.
++      // Keep records local to this row block, because adjacent blocks both
++      // need their shared rail in their own row descriptions.
++      std::map<std::pair<int, int>, bool> row_vias;
++      for (int x = row_block_llx + x_stepping; x < row_block_urx;
++           x += x_stepping) {
++        row_vias[make_pair(x, row_block_lly)] = false;
++        row_vias[make_pair(x, row_block_mid_y)] = false;
++        row_vias[make_pair(x, row_block_ury)] = false;
++      }
+       for (PDN::iterator it = last_layer_PDN.begin();
+            it != last_layer_PDN.end();
+            it++) {
+-        if (it->point_start_x() > row_block_llx &&
+-            it->point_start_x() < row_block_urx) {
+-          // add sampling vias
+-          for (; current_x < it->point_start_x(); current_x += x_stepping) {
+-            print_stack_vias(current_x,
+-                             row_block_lly,
+-                             sample_via,
+-                             row_block_output_file,
+-                             sample_spice_file);
+-            print_stack_vias(current_x,
+-                             row_block_mid_y,
+-                             sample_via,
+-                             row_block_output_file,
+-                             sample_spice_file);
+-            print_stack_vias(current_x,
+-                             row_block_ury,
+-                             sample_via,
+-                             row_block_output_file,
+-                             temp_ss  // drop upper sample point
+-                             );
+-          }
+-          if (current_x == it->point_start_x()) {
+-            current_x += x_stepping;
+-          }
+-          // add follow pins via
+-          if (it->net_type() == "Power") {
+-            switch (pg_pattern) {
+-              case 0:
+-                print_stack_vias(it->point_start_x(),
+-                                 row_block_lly,
+-                                 via_list,
+-                                 row_block_output_file,
+-                                 sample_spice_file);
+-                print_stack_vias(it->point_start_x(),
+-                                 row_block_ury,
+-                                 via_list,
+-                                 row_block_output_file,
+-                                 temp_ss  // drop upper sample point
+-                                 );
+-                break;
+-              case 1:
+-                print_stack_vias(it->point_start_x(),
+-                                 row_block_mid_y,
+-                                 via_list,
+-                                 row_block_output_file,
+-                                 sample_spice_file);
+-                break;
+-              default:
+-                break;
+-            }
+-          } else if (it->net_type() == "Ground") {
+-            switch (pg_pattern) {
+-              case 0:
+-                print_stack_vias(it->point_start_x(),
+-                                 row_block_mid_y,
+-                                 via_list,
+-                                 row_block_output_file,
+-                                 sample_spice_file);
+-                break;
+-              case 1:
+-                print_stack_vias(it->point_start_x(),
+-                                 row_block_lly,
+-                                 via_list,
+-                                 row_block_output_file,
+-                                 sample_spice_file);
+-                print_stack_vias(it->point_start_x(),
+-                                 row_block_ury,
+-                                 via_list,
+-                                 row_block_output_file,
+-                                 temp_ss  // drop upper sample point
+-                                 );
+-                break;
+-              default:
+-                break;
+-            }
+-          } else {
+-          }
++        const int x = it->point_start_x();
++        if (x <= row_block_llx || x >= row_block_urx ||
++            (pg_pattern != 0 && pg_pattern != 1)) continue;
++        const int rail_y[] = {row_block_lly, row_block_mid_y, row_block_ury};
++        for (int i = 0; i < 3; ++i) {
++          const bool power = (pg_pattern == 0) == (i != 1);
++          if (it->net_type() != (power ? "Power" : "Ground")) continue;
++          // Existing point-VIA model: require the crossing center to lie on
++          // both metals. VIA enclosure is not modeled by this legacy format.
++          const int y = rail_y[i];
++          if (it->start_y() <= y && y <= it->end_y())
++            row_vias[make_pair(x, y)] = true;
+         }
+       }
+-      // add sampling vias
+-      for (; current_x < row_block_urx; current_x += x_stepping) {
+-        print_stack_vias(current_x,
+-                         row_block_lly,
+-                         sample_via,
+-                         row_block_output_file,
+-                         sample_spice_file);
+-        print_stack_vias(current_x,
+-                         row_block_mid_y,
+-                         sample_via,
++      for (std::map<std::pair<int, int>, bool>::const_iterator it = row_vias.begin();
++           it != row_vias.end(); ++it) {
++        const int x = it->first.first;
++        const int y = it->first.second;
++        print_stack_vias(x, y, it->second ? via_list : sample_via,
+                          row_block_output_file,
+-                         sample_spice_file);
+-        print_stack_vias(current_x,
+-                         row_block_ury,
+-                         sample_via,
+-                         row_block_output_file,
+-                         temp_ss);  // drop upper sample point
++                         y == row_block_ury ? temp_ss : sample_spice_file);
+       }
+ 
+       // generate metal 1
+@@ -432,6 +368,8 @@
+   if (PDN1.get_horizontal_vertical() == PDN2.get_horizontal_vertical()) {
+     return;
+   }
++  // One physical stack per crossing in this layer pair.
++  std::map<std::pair<int, int>, string> crossings;
+   for (PDN::iterator it1 = PDN1.begin(); it1 != PDN1.end(); it1++) {
+ 
+     int start_index_1;
+@@ -450,6 +388,22 @@
+          it2 != PDN2_upper_bound && it2 != PDN2.end();
+          it2++) {
+       if (it1->net_type() == it2->net_type()) {
++        const int x = PDN1.get_horizontal_vertical() == pdn_model::vertical
++                          ? it1->point_start_x() : it2->point_start_x();
++        const int y = PDN1.get_horizontal_vertical() == pdn_model::vertical
++                          ? it2->point_start_y() : it1->point_start_y();
++        // Candidate indexing checks only one axis; validate both segments.
++        if (x < it1->start_x() || x > it1->end_x() ||
++            y < it1->start_y() || y > it1->end_y() ||
++            x < it2->start_x() || x > it2->end_x() ||
++            y < it2->start_y() || y > it2->end_y()) continue;
++        std::pair<std::map<std::pair<int, int>, string>::iterator, bool> inserted =
++            crossings.insert(make_pair(make_pair(x, y), it1->net_type()));
++        if (!inserted.second) {
++          if (inserted.first->second != it1->net_type())
++            throw std::runtime_error("conflicting nets at VIA crossing");
++          continue;
++        }
+         if (PDN1.get_horizontal_vertical() == pdn_model::vertical) {
+           print_vias(it1->point_start_x(),
+                      it2->point_start_y(),

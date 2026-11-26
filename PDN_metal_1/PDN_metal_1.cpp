@@ -77,14 +77,16 @@ bool compare_scellx( const scell_list &first, const scell_list &second )
 {
 	return first.x < second.x;
 }
-bool compare_viay( const via_list &first, const via_list &second )
-{
-	return first.y <= second.y;
-}
+//bool compare_viay( const via_list &first, const via_list &second )
+//{
+//	return first.y < second.y;
+//}
 bool compare_viay_x( const via_list &first, const via_list &second )
 {
 	if( first.y == second.y )
-		return first.x <= second.x;
+		return compare_viax(first, second);
+	else 
+	 	return first.y < second.y;
 }
 bool redundant_via( const via_list &first, const via_list &second )
 {
@@ -473,7 +475,15 @@ void Build( float select_pg[ 4 ], list<cell_list>& cell, list<via_list>& via )
 
 		vit++;
 	}
-	
+
+	// Repeated VIA1 records must not create zero-length self-resistors.
+	svia_low.sort( compare_sviax );
+	svia_low.unique( same_svia_location );
+	svia_middle.sort( compare_sviax );
+	svia_middle.unique( same_svia_location );
+	svia_high.sort( compare_sviax );
+	svia_high.unique( same_svia_location );
+ 	
 	// Generate connection points
 	Generate_point_middle( select_pg[ 2 ], cell, svia_middle );
 	
@@ -573,7 +583,7 @@ void Build( float select_pg[ 4 ], list<cell_list>& cell, list<via_list>& via )
 
 void Remove_redundant( list<via_list>& via )
 {
-	via.sort( compare_viay );
+//	via.sort( compare_viay );
 	via.sort( compare_viay_x );
 	via.unique( redundant_via );
 
@@ -2701,4 +2711,3 @@ void Generate_measurement_cell( list<cell_list>& cell )
 
 	outFile.close();
 }
-

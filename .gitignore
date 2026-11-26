@@ -33,6 +33,8 @@ googletest
 
 # build folder
 build
+PDN_metal_1/PDN_metal_1
+high_level_PDN/high_level_PDN
 
 # log & test result
 *.log
@@ -57,3 +59,9 @@ sim/*
 
 # exclude *.rpm
 *.rpm
+
+# .py cache
+__pycache__
+
+# ignore intermidia AGENT generated reports
+AGENTS.d

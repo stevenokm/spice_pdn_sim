@@ -6,7 +6,50 @@
 #include <fstream>
 #include <cstring>
 #include <list>
+#include <sstream>
+#include <set>
+#include <algorithm>
+#include <cctype>
+#include <cmath>
 using namespace std;
+
+// Remove only repeated, explicitly zero-length M6/M7 constraints between
+// the same pair of SPICE node names. Keep one tie for distinct nodes.
+static void emit_unique_zero_ties(const string& text,
+                                  set<pair<string, string> >& ties)
+{
+	istringstream lines(text);
+	string line;
+	while (getline(lines, line))
+	{
+		istringstream fields(line);
+		string element, a, b, expression, extra;
+		bool zero_tie = false;
+		if (fields >> element >> a >> b >> expression && !(fields >> extra))
+		{
+			const string m6("'Rs_M6*0.000u/");
+			const string m7("'Rs_M7*0.000u/");
+			size_t pos = expression.compare(0, m6.size(), m6) == 0 ? m6.size() :
+			             expression.compare(0, m7.size(), m7) == 0 ? m7.size() : 0;
+			if (pos)
+			{
+				char *end = NULL;
+				double width = strtod(expression.c_str() + pos, &end);
+				zero_tie = end != expression.c_str() + pos &&
+				           strcmp(end, "u'") == 0 && isfinite(width) && width > 0;
+			}
+		}
+		if (zero_tie)
+		{
+			transform(a.begin(), a.end(), a.begin(), [](unsigned char c) { return tolower(c); });
+			transform(b.begin(), b.end(), b.begin(), [](unsigned char c) { return tolower(c); });
+			if (a == b) continue;
+			if (b < a) swap(a, b);
+			if (!ties.insert(make_pair(a, b)).second) continue;
+		}
+		cout << line << '\n';
+	}
+}
 
 typedef struct
 {
@@ -49,11 +92,11 @@ int v9_counter = 1;
 
 bool compare_bumpx( const bumplist &first, const bumplist &second )
 {
-	return first.x <= second.x;
+	return first.x < second.x;
 }
 bool compare_bumpy( const bumplist &first, const bumplist &second )
 {
-	return first.y <= second.y;
+	return first.y < second.y;
 }
 bool same_bump_location( const bumplist &first, const bumplist &second )
 {
@@ -61,28 +104,30 @@ bool same_bump_location( const bumplist &first, const bumplist &second )
 }
 bool compare_metalx( const metal &first, const metal &second )
 {
-	return first.x <= second.x;
+	return first.x < second.x;
 }
 bool compare_metaly( const metal &first, const metal &second )
 {
-	return first.y <= second.y;
+	return first.y < second.y;
 }
 bool compare_viax( const via &first, const via &second )
 {
-	return first.x <= second.x;
+	return first.x < second.x;
 }
 bool compare_viay( const via &first, const via &second )
 {
-	return first.y <= second.y;
+	return first.y < second.y;
 }
-bool compare_via_y( const via &first, const via &second )
-{
-	return first.y <= second.y;
-}
+//bool compare_via_y( const via &first, const via &second )
+//{
+//	return first.y < second.y;
+//}
 bool compare_via_y_x( const via &first, const via &second )
 {
 	if( first.y == second.y )
-		return first.x <= second.x;
+		return first.x < second.x;
+	else
+		return compare_viay(first, second);
 }
 bool same_via_location( const via &first, const via &second )
 {
@@ -334,6 +379,7 @@ void Build( list<bumplist> &bump, list<metal> &MRDL, list<metal> &M7, list<metal
 	via6.sort( compare_viay );
 	// Generate VIA7&M7&VIA6
 	counter = m7_counter;
+	set<pair<string, string> > zero_ties;
 	list<via> current_via7;
 	list<via> current_via6;
 	for( list<metal>::iterator mit=M7.begin(); mit!=M7.end(); mit++ )
@@ -366,7 +412,11 @@ void Build( list<bumplist> &bump, list<metal> &MRDL, list<metal> &M7, list<metal
 		current_via6.sort( compare_viax );
 		current_via6.unique( same_via_location );
 
+		ostringstream generated;
+		streambuf *previous = cout.rdbuf(generated.rdbuf());
 		Generate_M7( current_via7, current_via6, metal_x, metal_y, metal_llx, metal_lly, metal_urx, metal_ury );
+		cout.rdbuf(previous);
+		emit_unique_zero_ties(generated.str(), zero_ties);
 		m7_counter = counter;
 		current_via7.clear();
 		current_via6.clear();
@@ -410,7 +460,11 @@ void Build( list<bumplist> &bump, list<metal> &MRDL, list<metal> &M7, list<metal
 		current_via6.sort( compare_viay );
 		current_via6.unique( same_via_location );
 
+		ostringstream generated;
+		streambuf *previous = cout.rdbuf(generated.rdbuf());
 		Generate_M6( current_via5, current_via6, metal_x, metal_y, metal_llx, metal_lly, metal_urx, metal_ury );
+		cout.rdbuf(previous);
+		emit_unique_zero_ties(generated.str(), zero_ties);
 		m6_counter = counter;
 		current_via5.clear();
 		current_via6.clear();
@@ -1363,7 +1417,7 @@ void Generate_M6( list<via> &current_via5, list<via> &current_via6, float metal_
 
 void Remove_redundant( list<via> &vialist )
 {
-	vialist.sort( compare_via_y );
+//	vialist.sort( compare_via_y );
 	vialist.sort( compare_via_y_x );
 	vialist.unique( same_via_location );
 
@@ -1512,4 +1566,3 @@ int endtype( float metal, float bump_via, float via_fp )
 	
 	return type;
 }
-

@@ -1,146 +1,119 @@
 #!/usr/bin/env python3
-"""Convert a single-point Xyce ASCII RAW .OP result into legacy PDN .ic0 text.
+"""Convert a single real Xyce DC operating-point ASCII RAW to .ic0-like text.
 
-Usage:
-    python3 xyce_raw_to_ic0.py PDN.raw PDN.ic0
-
-The output contains only the NvX_<x>_<y> voltage nodes used by the existing
-spice_pdn_sim/ir_map_plot/extract_nvX.bash and ir_map_plot.py scripts, e.g.:
-    + Nv1_100_200 = 1.045000000000e+00
-
-Xyce must have been run with '-r PDN.raw -a' to produce ASCII RAW data.
-Not a general HSPICE .ic0 converter: complex data and multiple analysis
-points (AC, transient or DC sweeps) are deliberately rejected.
+Voltage node names use an uppercase first character and lowercase remainder.
+Branch currents and the DC sweep variable are excluded. This is not a general
+HSPICE .ic0 writer.
 """
-
 from __future__ import annotations
 
 import argparse
 import math
+import os
 import re
 import sys
+import tempfile
 from pathlib import Path
 
-NODE_PATTERN = re.compile(r"^V\(NV([1-9M])_(\d+)_(\d+)\)$", re.IGNORECASE)
-NUMBER_PATTERN = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?$")
-
-
-def extract_node_voltages(raw_path: Path) -> dict[str, float]:
-    """Read the first (and only) real operating point from a Xyce ASCII RAW."""
-    with raw_path.open("r", encoding="utf-8", errors="replace") as stream:
-        number_of_variables = None
-        number_of_points = None
-        flags = ""
-
-        for line in stream:
-            stripped = line.strip()
-            lower = stripped.lower()
-            if lower.startswith("no. variables:"):
-                number_of_variables = int(stripped.split(":", 1)[1].strip())
-            elif lower.startswith("no. points:"):
-                number_of_points = int(stripped.split(":", 1)[1].strip())
-            elif lower.startswith("flags:"):
-                flags = stripped.split(":", 1)[1].strip().lower()
-            elif lower == "variables:":
-                break
-        else:
-            raise ValueError("RAW Variables section missing")
-
-        if (
-            number_of_variables is None
-            or number_of_variables <= 0
-            or number_of_points not in (0, 1)
-            or "complex" in flags
-        ):
-            raise ValueError("expected real, single-point .OP RAW data")
-
-        variables = []
-        for index in range(number_of_variables):
-            parts = stream.readline().split()
-            if len(parts) < 3 or parts[0] != str(index):
-                raise ValueError(f"malformed RAW variable definition #{index}")
-            variables.append(parts[1])
-
-        for line in stream:
-            if line.strip().lower() == "values:":
-                break
-        else:
-            raise ValueError("RAW Values section missing")
-
-        values: list[float] = []
-        started = False
-        for line in stream:
-            parts = line.split()
-            if not parts:
-                continue
-            if not started:
-                if parts.pop(0) != "0":
-                    raise ValueError("unexpected RAW first-point index")
-                started = True
-            for token in parts:
-                if not NUMBER_PATTERN.fullmatch(token):
-                    raise ValueError("invalid RAW voltage token: " + token)
-                value = float(token)
-                if not math.isfinite(value):
-                    raise ValueError("nonfinite RAW value")
-                values.append(value)
-                if len(values) == number_of_variables:
-                    break
-            if len(values) == number_of_variables:
-                break
-        if len(values) != number_of_variables:
-            raise ValueError(
-                f"incomplete RAW solution ({len(values)}/{number_of_variables})"
-            )
-
-    nodes: dict[str, float] = {}
-    for variable, voltage in zip(variables, values):
-        match = NODE_PATTERN.fullmatch(variable)
-        if match:
-            layer, x, y = match.groups()
-            name = f"Nv{layer.lower() if layer.upper() == 'M' else layer}_{x}_{y}"
-            if name in nodes:
-                raise ValueError("duplicate node: " + name)
-            nodes[name] = voltage
-
-    if not nodes:
-        raise ValueError("no V(NvX_<x>_<y>) PDN nodes found in RAW")
-    return nodes
+NUMBER = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?$")
 
 
 def convert(raw_path: Path, output_path: Path) -> int:
-    """Write legacy lines atomically; return the number of converted nodes."""
+    if raw_path.resolve() == output_path.resolve():
+        raise ValueError("input and output paths must differ")
+    temporary = None
     try:
-        nodes = extract_node_voltages(raw_path)
-        temporary = output_path.with_name(output_path.name + ".tmp")
-        try:
-            with temporary.open("w", encoding="utf-8") as stream:
-                stream.write("* One-point Xyce DC voltage extract (legacy .ic0 subset)\n")
-                for name in sorted(nodes):
-                    stream.write(f"+ {name} = {nodes[name]:.12e}\n")
-            temporary.replace(output_path)
-        finally:
+        with raw_path.open(encoding="utf-8") as raw:
+            header = {}
+            for line in raw:
+                text = line.strip()
+                if text.lower() == "variables:":
+                    break
+                if ":" in text:
+                    key, value = text.split(":", 1)
+                    header[key.strip().lower()] = value.strip()
+            else:
+                raise ValueError("RAW Variables section missing")
+            try:
+                count = int(header["no. variables"])
+                points = int(header["no. points"])
+            except (KeyError, ValueError) as exc:
+                raise ValueError("invalid RAW variable or point count") from exc
+            flags = header.get("flags", "").lower().split()
+            plot = header.get("plotname", "").lower()
+            if count < 1 or points != 1 or "real" not in flags or "complex" in flags:
+                raise ValueError("expected real, single-point RAW data")
+            if plot not in ("dc transfer characteristic", "operating point"):
+                raise ValueError(f"expected DC operating point, got {plot!r}")
+
+            # Keep only names and types; values are streamed to the output.
+            variables = []
+            seen = set()
+            for index in range(count):
+                fields = raw.readline().split()
+                if len(fields) != 3 or fields[0] != str(index):
+                    raise ValueError(f"malformed RAW variable definition #{index}")
+                name, kind = fields[1], fields[2].lower()
+                if kind == "voltage" and name.lower() not in ("sweep", "time"):
+                    if name.upper().startswith("V(") and name.endswith(")"):
+                        name = name[2:-1]
+                    name = name[:1].upper() + name[1:].lower()
+                    if not name or name in seen:
+                        raise ValueError(f"invalid or duplicate voltage node: {name}")
+                    seen.add(name)
+                    variables.append(name)
+                else:
+                    variables.append(None)
+            if not seen:
+                raise ValueError("RAW contains no voltage nodes")
+            for line in raw:
+                if line.strip().lower() == "values:":
+                    break
+                if line.strip():
+                    raise ValueError("unexpected content before RAW Values section")
+            else:
+                raise ValueError("RAW Values section missing")
+
+            tokens = (token for line in raw for token in line.split())
+            if next(tokens, None) != "0":
+                raise ValueError("expected RAW point index 0")
+            with tempfile.NamedTemporaryFile(
+                mode="w", encoding="utf-8", dir=output_path.parent,
+                prefix=output_path.name + ".", suffix=".tmp", delete=False,
+            ) as out:
+                temporary = Path(out.name)
+                out.write("* Xyce DC operating-point voltages (HSPICE-like subset)\n.nodeset\n")
+                for index, name in enumerate(variables):
+                    token = next(tokens, None)
+                    if token is None:
+                        raise ValueError(f"incomplete RAW solution at variable {index}")
+                    if not NUMBER.fullmatch(token):
+                        raise ValueError(f"invalid RAW value at variable {index}: {token}")
+                    value = float(token)
+                    if not math.isfinite(value):
+                        raise ValueError(f"nonfinite RAW value at variable {index}")
+                    if name is not None:
+                        out.write(f"+ {name} = {value:.12e}\n")
+                if next(tokens, None) is not None:
+                    raise ValueError("unexpected trailing RAW data")
+        os.replace(temporary, output_path)
+        return len(seen)
+    finally:
+        if temporary is not None:
             temporary.unlink(missing_ok=True)
-        return len(nodes)
-    except (ValueError, OSError):
-        output_path.unlink(missing_ok=True)
-        raise
 
 
-def main(argv: list[str] | None = None) -> int:
+def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("raw", type=Path, help="Xyce ASCII RAW file (-r ... -a)")
-    parser.add_argument("ic0", type=Path, help="Output legacy HSPICE-like .ic0 file")
-    args = parser.parse_args(argv)
-    if args.raw.resolve() == args.ic0.resolve():
-        parser.error("input RAW and output .ic0 paths must differ")
-
+    parser.add_argument("raw", type=Path, help="single-point real Xyce ASCII RAW")
+    parser.add_argument("ic0", type=Path, help="output .ic0-like node-voltage text")
+    args = parser.parse_args()
     try:
         count = convert(args.raw, args.ic0)
-    except (ValueError, OSError) as exc:
+    except (ValueError, OSError, UnicodeError) as exc:
         print(f"[Xyce] RAW-to-.ic0 conversion error: {exc}", file=sys.stderr)
         return 1
-    print(f"[Xyce] Wrote {count} PDN node voltages to {args.ic0}")
+    print(f"[Xyce] Wrote {count} node voltages to {args.ic0}")
     return 0
 
 

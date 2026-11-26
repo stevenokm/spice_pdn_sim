@@ -44,7 +44,10 @@ V1 input GND DC {SUPPLY}
 .INCLUDE 'VIA_connection.sp'
 .INCLUDE 'VIA_connection_high.sp'
 .INCLUDE 'spice_models.sp'
+*.INCLUDE 'Voltage_eff.sp'
 .INCLUDE 'Cell_current.sp'
+*.INCLUDE 'Measure_voltage.sp'
+*.INCLUDE 'Measure_ground.sp'
 *
 * ---------------------------------------------------------------------
 * DC operating-point analysis (the original deck uses .OP VOLTAGE 0).
