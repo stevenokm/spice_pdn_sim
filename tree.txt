@@ -1,85 +1,103 @@
+Tracked project layout (generated data and local-only reports are omitted):
 .
+├── .gitignore
+├── .gitmodules
 ├── AGENTS.md
 ├── Dockerfile
-├── Install_Xyce_Release7.10.0_Intel64_RHEL8_Serial-gcc_norad.rpm
 ├── PDN_metal_1
-│   ├── Makefile
-│   └── PDN_metal_1.cpp
+│   ├── Makefile
+│   └── PDN_metal_1.cpp
 ├── README.md
 ├── bin
-│   ├── PDN_metal_1 -> ../PDN_metal_1/PDN_metal_1
-│   ├── high_level_PDN -> ../high_level_PDN/high_level_PDN
-│   ├── ir_pdn_mod -> ../pdn_tree_model/build/ir_pdn_mod/ir_pdn_mod
-│   └── pdnrw -> ../pdn_tree_model/build/pdnrw/pdnrw
+│   ├── PDN_metal_1 -> ../PDN_metal_1/PDN_metal_1
+│   ├── high_level_PDN -> ../high_level_PDN/high_level_PDN
+│   ├── ir_pdn_mod -> ../pdn_tree_model/build/ir_pdn_mod/ir_pdn_mod
+│   └── pdnrw -> ../pdn_tree_model/build/pdnrw/pdnrw
 ├── build.bash
 ├── clean.bash
 ├── compress_all.bash
 ├── high_level_PDN
-│   ├── Makefile
-│   └── high_level_PDN.cpp
+│   ├── Makefile
+│   └── high_level_PDN.cpp
 ├── install_deps.sh
 ├── ir_map_plot
-│   ├── csv_delta_historgram.py
-│   ├── extract_nvX.bash
-│   ├── ir_map_plot.py
-│   └── ir_map_plot.py2.py
+│   ├── csv_delta_historgram.py
+│   ├── csv_delta_historgram.py2.py
+│   ├── extract_nvX.bash
+│   ├── ir_map_plot.py
+│   └── ir_map_plot.py2.py
 ├── mod_draw.bash
 ├── mod_sim.bash
 ├── orig_draw.bash
 ├── orig_sim.bash
+├── patches/testcase13
+│   ├── 01-optimizer-vias.patch
+│   ├── 02-m1-via-dedup.patch
+│   └── 03-upper-metal-zero-ties.patch
 ├── pdn_block
-│   └── put_your_pdn_block_file_here.txt
-├── pdn_tree_model
-│   ├── CMakeLists.txt
-│   ├── gen_via
-│   │   ├── CMakeLists.txt
-│   │   └── main.cpp
-│   ├── ir_pdn_mod
-│   │   ├── CMakeLists.txt
-│   │   ├── ir_map.cpp
-│   │   ├── ir_map.hpp
-│   │   ├── main.cpp
-│   │   ├── util.cpp
-│   │   └── util.hpp
-│   ├── pdn_tree
-│   │   ├── CMakeLists.txt
-│   │   ├── metal.hpp
-│   │   ├── metal_impl.hpp
-│   │   ├── pdn_tree.hpp
-│   │   └── pdn_tree_impl.hpp
-│   ├── pdnrw
-│   │   ├── CMakeLists.txt
-│   │   ├── main.cpp
-│   │   ├── util.cpp
-│   │   └── util.hpp
-│   └── test
-│       ├── CMakeLists.txt
-│       ├── CMakeLists.txt.in
-│       ├── unit_test.cpp
-│       └── unit_test.hpp
+│   └── put_your_pdn_block_file_here.txt
+├── pdn_tree_model (Git submodule)
+│   ├── .clang-format
+│   ├── .gitignore
+│   ├── CMakeLists.txt
+│   ├── gen_via
+│   │   ├── .clang_complete
+│   │   ├── .syntastic_cpp_config
+│   │   ├── CMakeLists.txt
+│   │   └── main.cpp
+│   ├── ir_pdn_mod
+│   │   ├── .clang_complete
+│   │   ├── .syntastic_cpp_config
+│   │   ├── CMakeLists.txt
+│   │   ├── ir_map.cpp
+│   │   ├── ir_map.hpp
+│   │   ├── main.cpp
+│   │   ├── util.cpp
+│   │   └── util.hpp
+│   ├── pdn_tree
+│   │   ├── CMakeLists.txt
+│   │   ├── metal.hpp
+│   │   ├── metal_impl.hpp
+│   │   ├── pdn_tree.hpp
+│   │   └── pdn_tree_impl.hpp
+│   ├── pdnrw
+│   │   ├── .clang_complete
+│   │   ├── .syntastic_cpp_config
+│   │   ├── CMakeLists.txt
+│   │   ├── main.cpp
+│   │   ├── util.cpp
+│   │   └── util.hpp
+│   └── test
+│       ├── .clang_complete
+│       ├── .syntastic_cpp_config
+│       ├── CMakeLists.txt
+│       ├── CMakeLists.txt.in
+│       ├── unit_test.cpp
+│       └── unit_test.hpp
 ├── requirements.txt
 ├── row_block
-│   └── put_your_row_block_file_here.txt
+│   └── put_your_row_block_file_here.txt
 ├── run_all.bash
 ├── script
-│   ├── PDN.sp
-│   ├── PDN_xyce.sp
-│   ├── hspice.csh
-│   ├── pdn_block_extract_v4.icc.tcl
-│   ├── pdn_block_extract_v8.icc.tcl
-│   ├── pdn_block_merge.bash
-│   ├── pdn_block_split.bash
-│   ├── pr_annotation.icc.tcl
-│   ├── row_block_extract_v3.icc.tcl
-│   ├── row_block_merge.bash
-│   ├── row_block_split.bash
-│   ├── spice_meas2csv.bash
-│   ├── xyce.sh
-│   └── xyce_raw_to_ic0.py
+│   ├── PDN.sp
+│   ├── PDN_xyce.sp
+│   ├── hspice.csh
+│   ├── pdn_block_extract_v4.icc.tcl
+│   ├── pdn_block_extract_v8.icc.tcl
+│   ├── pdn_block_merge.bash
+│   ├── pdn_block_split.bash
+│   ├── pr_annotation.icc.tcl
+│   ├── row_block_extract_v3.icc.tcl
+│   ├── row_block_merge.bash
+│   ├── row_block_split.bash
+│   ├── spice_meas2csv.bash
+│   ├── xyce.sh
+│   └── xyce_raw_to_ic0.py
 ├── sim
+│   └── .placeholder
 ├── tests
-│   ├── test_ir_map_plot.py
-│   └── test_xyce_raw_to_ic0.py
+│   ├── test_ir_map_plot.py
+│   ├── test_testcase13_geometry.cpp
+│   ├── test_testcase13_zero_ties.cpp
+│   └── test_xyce_raw_to_ic0.py
 └── tree.txt
-
-16 directories, 67 files

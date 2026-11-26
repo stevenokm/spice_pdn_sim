@@ -6,7 +6,7 @@ This repository is a legacy research prototype for static power-delivery-network
 
 The end-to-end workflow is **not yet validated**. Geometry and electrical correctness, reproducible inputs and builds, simulator compatibility, and the complete baseline-to-modified flow all need work. Do not present thesis-reported results as newly reproduced measurements or describe dynamic/transient IR drop as validated.
 
-The project direction is to replace Synopsys HSPICE with Xyce. A local testcase-13 run on 2026-11-18 (`1794996066`) completed baseline and modified Xyce 7.10 DC steps, but **did not complete correct postprocessing**: modified Nv7 plotting raised an `IndexError`, and the draw script copied stale Nv1 output under Nv7 names. The top-level command returned 0 despite the failure. The generated modified geometry also contained opposite-net M7 overlaps, and baseline VIA6 candidates failed a center-point compatibility screen. A solve is not evidence of physical or electrical correctness.
+The project direction is to replace Synopsys HSPICE with Xyce. Commit `31261e8c44fdb86df35b225f3ebc1c4f342c6866` changed the run scripts to invoke the Xyce runner and enabled `Nv1` and `Nv7` plotting; commit `462734b8e37a1281dd651251ef622d735b40df62` added a Docker image. A local testcase-13 run on 2026-11-18 (`1794996066`) completed baseline and modified Xyce 7.10 DC steps, but **did not complete correct postprocessing**: modified Nv7 plotting raised an `IndexError`, and the draw script copied stale Nv1 output under Nv7 names. The top-level command returned 0 despite the failure. The generated modified geometry also contained opposite-net M7 overlaps, and baseline VIA6 candidates failed a center-point compatibility screen. A solve is not evidence of physical or electrical correctness.
 
 ### Evidence and scope
 
@@ -14,6 +14,7 @@ The project direction is to replace Synopsys HSPICE with Xyce. A local testcase-
 - The 2026-11-14 review inspected `spice_pdn_sim` at `4dd54cbd395a713e6646efd4479033f316d97ca6` and the `pdn_tree_model` submodule at `56218c8c5e3d062b3f5d00ae75ded371eaa9da8e`. The full referenced conversations, thesis, and original source archive were not available to that review; historical statements below are inherited from earlier project notes and should be checked against primary sources when used in research.
 - Workflow updates in commit `31261e8c44fdb86df35b225f3ebc1c4f342c6866` were subsequently inspected against the scripts; this was a source review, not a simulator run.
 - The later local `1794996066` run used existing executables, a Docker Xyce 7.10 image, and locally supplied testcase-13 inputs. The full run report is `AGENTS.d/TESTCASE13_FULL_RUN_1794996066_REPORT.md` when available. `AGENTS.d/` is ignored and local-only; do not assume its reports or the ignored run artifacts exist in a clean clone.
+- The Docker image was previously smoke-tested with XyceNF 7.10.0 and a small DC circuit using a temporary certificate for the testing environment's network proxy. The user subsequently reported a successful image build and run. Neither establishes that the PDN wrapper or optimization workflow works end to end.
 - The historical thesis, when available, is Yi-Wen Hung, *Strategies for Power Delivery Network Optimization*, Yuan Ze University, July 2017. The thesis describes research intent; it is not proof that this checkout reproduces its results.
 - The previous notes refer to `spice_pdn_sim.md`, `MS_thesis.md.pdf`, and `pdn_project_analysis_report.md`. They are not part of the current checkout. Do not assume historical archive examples are tracked here.
 
@@ -37,6 +38,7 @@ The project direction is to replace Synopsys HSPICE with Xyce. A local testcase-
 | `orig_sim.bash`, `orig_draw.bash` | Baseline model generation, simulation, and postprocessing. |
 | `mod_sim.bash`, `mod_draw.bash` | Intended modified-geometry simulation and comparison. |
 | `run_all.bash`, `build.bash` | Experiment orchestration and build entry points. |
+| `Dockerfile` | Rocky Linux 8.9 minimal Xyce 7.10.0 image built from a user-provided RPM; see the README for build and run instructions. |
 | `row_block/`, `pdn_block/` | Input locations; the current checkout tracks placeholders, not the configured testcase files. |
 | `bin/`, `sim/` | Tracked relative executable symlinks and generated per-run workspaces, respectively. |
 | `patches/testcase13/` | Experimental patch files for optimizer VIAs, M1 VIA deduplication, and upper-metal zero ties. |
@@ -75,6 +77,7 @@ This is the intended flow, not a claim that the current scripts complete it. Kee
 
 - `script/PDN_xyce.sp` is a **separate top-level deck** derived from `PDN.sp`; do not generate a wrapper or rewritten deck for Xyce. Its includes resolve from the generated simulation working directory. The current local runner copies the deck there for Docker access.
 - The Xyce deck retains the 1.05 V supply and DC `.OP` intent, and explicitly references `GND` to node `0`. Validate this reference, generated HSPICE-style expressions, and electrical equivalence with a real simulator and hand-checkable circuits.
+- `Dockerfile` uses `rockylinux:8.9-minimal` and installs an x86-64 Xyce 7.10.0 RPM supplied through the `XYCE_RPM` build argument. The RPM path is relative to the build context; `*.rpm` files are ignored by Git. The image's entry point is Xyce and its working directory is `/work`.
 - `script/xyce.sh OUTPUT_PREFIX DECK_PATH` requests ASCII RAW output and invokes `script/xyce_raw_to_ic0.py`. The converter accepts only a real, single-point DC operating-point RAW result and writes voltage node names with an uppercase first character and lowercase remainder in an `.ic0`-like subset, excluding sweep and branch-current variables. This is not a general RAW or HSPICE `.ic0` converter. Validate node coverage and numerical equivalence.
 - Node names such as `Nv1_...` match the casing expected by `extract_nvX.bash`, `orig_draw.bash`, `mod_draw.bash`, and `ir_map_plot.py`; validate the complete map pipeline before claiming it works. The DC deck must not include incompatible transient measurement directives.
 - From a populated `sim/tmp-<DATE>/PDN` directory, a manual invocation of the separate Xyce deck is `bash ../../../script/xyce.sh PDN ../../../script/PDN_xyce.sp`. Required generated includes must already exist in that directory. The current runner copies the deck into the work directory for Docker; use a fresh workspace and recheck invocation and dependencies.
@@ -99,8 +102,8 @@ Experimental testcase-13 patches change the optimizer's row and cross-layer
 VIA generation, deduplicate M1 row VIA positions, and suppress repeated exact
 upper-metal zero ties. See `patches/testcase13/` and, if locally available,
 `AGENTS.d/TESTCASE13_PATCH_REGRESSION_REPORT.md`. The optimizer change was
-uncommitted in the submodule working tree in the reviewed checkout; the pinned
-submodule revision alone does not contain it. The VIA changes use inclusive
+uncommitted in the submodule working tree at the time of the reviewed run; it
+is included in submodule commit `38d9110`. The VIA changes use inclusive
 center-point coverage without enclosure and have not fixed the mirrored
 `pdnrw` routine. Do not treat them as validated physical design rules.
 
@@ -117,7 +120,7 @@ Keep geometry validation independent of circuit generation where possible. Do no
 
 ## Build and validation
 
-Prerequisites for the legacy build include a GNU-compatible C++11 compiler, `make`, CMake, and Boost `program_options`. The CMake test configuration downloads GoogleTest from its moving `master` branch during configuration, so it requires network access and is not reproducible as pinned. `build.bash` sources `install_deps.sh`, which invokes `sudo apt install`; inspect it before running. The current Xyce runner requires Docker, sudo access, and a locally available `xyce:7.10` image; HSPICE and IC Compiler are external. The active plot, histogram, and converter scripts use Python 3; plots require compatible NumPy/Matplotlib.
+Prerequisites for the legacy build include a GNU-compatible C++11 compiler, `make`, CMake, and Boost `program_options`. The CMake test configuration downloads GoogleTest v1.12.0 during configuration and requires network access; the tag is not pinned to a commit hash. `build.bash` sources `install_deps.sh`, which invokes `sudo apt install`; inspect it before running. The current Xyce runner requires Docker, sudo access, and a locally available `xyce:7.10` image; HSPICE and IC Compiler are external. The active plot, histogram, and converter scripts use Python 3; plots require compatible NumPy/Matplotlib.
 
 After initializing the submodule, the legacy build entry point is:
 

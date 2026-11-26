@@ -26,11 +26,9 @@ Experimental testcase-13 fixes for optimizer VIAs, duplicate M1 VIA
 positions, and repeated upper-metal zero ties are provided in
 `patches/testcase13/`. They are not a complete physical fix; in the working
 tree used for the run the optimizer fix was an uncommitted change inside the
-`pdn_tree_model` submodule. In the checkout reviewed on 2026-11-26, the patch
-files and parent-generator changes were staged but not committed. A clean
-clone at the pinned submodule revision does not automatically include the
-submodule change. Check the actual source and submodule status before
-interpreting or reproducing results.
+`pdn_tree_model` submodule. It is now included in submodule commit `38d9110`.
+Check the actual source and submodule status before interpreting or
+reproducing results.
 
 ## Setup and dependencies
 
@@ -45,8 +43,8 @@ git submodule update --init --recursive
 The legacy build requires a GNU-compatible C++11 compiler, `make`, CMake and
 Boost `program_options`. `bash build.bash` sources `install_deps.sh`, which
 runs `sudo apt install cmake libboost-all-dev`; review it before running.
-The submodule's CMake test setup downloads GoogleTest from a moving branch
-and requires network access, so the build is not fully reproducible.
+The submodule's CMake test setup downloads GoogleTest v1.12.0 and requires
+network access; the tag is not pinned to a commit hash.
 
 The current plotting and conversion scripts use Python 3 with NumPy and
 Matplotlib. A local environment can be prepared with:
@@ -63,6 +61,34 @@ tracked source. The runner uses the separate `script/PDN_xyce.sp` DC deck and
 converts its ASCII RAW result to a restricted `.ic0`-like voltage format.
 HSPICE and IC Compiler, used by legacy paths, require separate installations
 and, where applicable, licenses.
+
+### Building the Xyce Docker image
+
+Download `Install_Xyce_Release7.10.0_Intel64_RHEL8_Serial-gcc_norad.rpm` from
+the [Xyce executables page](https://xyce.sandia.gov/downloads/executables/) and
+place it in the Docker build context. The RPM is not included in this
+repository; the published XyceNF package contains its license terms. For
+example, if it was downloaded to `~/Downloads`:
+
+```bash
+cp "$HOME/Downloads/Install_Xyce_Release7.10.0_Intel64_RHEL8_Serial-gcc_norad.rpm" .
+export XYCE_RPM=Install_Xyce_Release7.10.0_Intel64_RHEL8_Serial-gcc_norad.rpm
+docker build --platform linux/amd64 --build-arg XYCE_RPM="$XYCE_RPM" -t xyce:7.10 .
+docker run --rm --platform linux/amd64 xyce:7.10 -v
+```
+
+`XYCE_RPM` is a Docker **build argument**, relative to the build context
+(`.` above); exporting it alone does not override the Dockerfile's `ARG`.
+Docker cannot copy a file outside that context. The RPM is x86-64, so other
+host architectures need AMD64 emulation. To run an independent netlist:
+
+```bash
+docker run --rm --platform linux/amd64 --user "$(id -u):$(id -g)" \
+  -v "$PWD:/work" xyce:7.10 circuit.sp
+```
+
+Make the netlist and its includes available in the mounted directory. The
+image supplies Xyce, not a validated PDN workflow.
 
 ## Experimental workflow
 
